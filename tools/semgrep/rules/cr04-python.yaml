@@ -1,0 +1,169 @@
+# Regras Semgrep custom ligadas ao CR-04 (serviço externo de previews).
+# Cada regra aponta para as ameaças (T-CR-xx) e mitigações (M-CR-xx) de docs/3.2 e docs/5.
+# Severidade: ERROR -> o gate faz FAIL; WARNING -> UNSTABLE (ver gates/gates.py).
+# Testes: semgrep --test tools/semgrep/rules/   (anotações "# ruleid:" / "# ok:" em cr04-python.py)
+rules:
+  - id: cr04-requests-sem-timeout
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Pedido HTTP sem timeout. Uma resposta lenta do fornecedor de previews (ou de qualquer
+      site) prende o worker/pedido indefinidamente (T-CR-08). Usar timeout=(connect, read)
+      e um circuit breaker (M-CR-02).
+    metadata:
+      category: security
+      cwe: "CWE-400: Uncontrolled Resource Consumption"
+      cr: CR-04
+      threats: [T-CR-08]
+      mitigations: [M-CR-02]
+    pattern-either:
+      - patterns:
+          - pattern: requests.$M(...)
+          - pattern-not: requests.$M(..., timeout=$T, ...)
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(get|post|put|patch|delete|head|options|request)$
+      - patterns:
+          - pattern-inside: |
+              $S = requests.Session(...)
+              ...
+          - pattern: $S.$M(...)
+          - pattern-not: $S.$M(..., timeout=$T, ...)
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(get|post|put|patch|delete|head|options|request)$
+
+  - id: cr04-requests-verify-false
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Verificação TLS desligada (verify=False). Permite MITM/spoofing do fornecedor de previews
+      (T-CR-07) e a injeção de respostas maliciosas. Manter verify=True (M-CR-08).
+    metadata:
+      category: security
+      cwe: "CWE-295: Improper Certificate Validation"
+      cr: CR-04
+      threats: [T-CR-07]
+      mitigations: [M-CR-08]
+    pattern-either:
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: $S.verify = False
+
+  - id: cr04-ssrf-url-de-terceiro
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      O servidor faz um pedido a um URL que veio de um terceiro (resposta JSON do fornecedor
+      ou metadados og:image de uma página). Sem validação de esquema, host e IP de destino,
+      isto é SSRF (T-CR-06). Validar com a função de allowlist/bloqueio de IPs internos
+      antes do pedido (M-CR-06).
+    metadata:
+      category: security
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      cr: CR-04
+      threats: [T-CR-06]
+      mitigations: [M-CR-06]
+    pattern-sources:
+      - pattern: $R.json()
+      - pattern: json.loads(...)
+      - patterns:
+          - pattern: $OBJ.$ATTR
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: ^(preview_image|preview_image_url|image_url|image)$
+    pattern-sanitizers:
+      - patterns:
+          - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i).*(safe|allow|valid).*url.*
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.$M($URL, ...)
+              - pattern: urllib.request.urlopen($URL, ...)
+              - pattern: httpx.$M($URL, ...)
+          - focus-metavariable: $URL
+
+  - id: cr04-mark-safe-dados-do-fornecedor
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Dados de preview vindos do fornecedor marcados como seguros (mark_safe/SafeString).
+      Desliga o autoescape do Django e abre XSS armazenado (T-CR-03). Guardar texto simples
+      e deixar o template escapar (M-CR-04).
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+      cr: CR-04
+      threats: [T-CR-03]
+      mitigations: [M-CR-04]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: mark_safe(<... $OBJ.$ATTR ...>)
+              - pattern: SafeString(<... $OBJ.$ATTR ...>)
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: (?i)^(preview_\w+|category|provider_\w+)$
+      - patterns:
+          - pattern-either:
+              - pattern: mark_safe(<... $R.json() ...>)
+              - pattern: SafeString(<... $R.json() ...>)
+
+  - id: cr04-segredo-em-logs
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Uma variável com nome de segredo (API key/token/password) é escrita num log ou no stdout.
+      A key do fornecedor de previews não pode aparecer em logs nem em mensagens de erro
+      (T-CR-02). Registar só um identificador ou os últimos 4 caracteres (M-CR-09).
+    metadata:
+      category: security
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+      cr: CR-04
+      threats: [T-CR-02]
+      mitigations: [M-CR-09]
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: $LOG.$LVL(..., <... $KEY ...>, ...)
+              - pattern-not: $LOG.$LVL(..., <... mask($KEY) ...>, ...)
+              # Só loggers (evita message_user, objetos do parser com "token", etc.)
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: ^(log|logger|logging|_logger|_log|LOGGER|LOG)$
+              - metavariable-regex:
+                  metavariable: $LVL
+                  regex: ^(debug|info|warning|warn|error|exception|critical|log)$
+          - patterns:
+              - pattern: print(..., <... $KEY ...>, ...)
+              - pattern-not: print(..., <... mask($KEY) ...>, ...)
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^[a-z_]*(api_?key|secret|password)[a-z_]*$
+
+  - id: cr04-api-key-no-codigo
+    languages: [python]
+    severity: ERROR
+    message: >-
+      API key do fornecedor de previews escrita no código. Tem de vir de variável de ambiente
+      ou Docker secret (M-CR-09). O Gitleaks também apanha isto pela regra
+      linkding-preview-api-key.
+    metadata:
+      category: security
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+      cr: CR-04
+      threats: [T-CR-02]
+      mitigations: [M-CR-09]
+    patterns:
+      - pattern-either:
+          - pattern: $K = "$V"
+          - pattern: '{..., "$K": "$V", ...}'
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*preview.*(api_?key|token|secret).*
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^.{8,}$

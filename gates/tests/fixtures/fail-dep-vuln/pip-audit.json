@@ -1,0 +1,26 @@
+{
+  "dependencies": [
+    {
+      "name": "requests",
+      "version": "2.32.5",
+      "vulns": []
+    },
+    {
+      "name": "pyyaml",
+      "version": "5.3.1",
+      "vulns": [
+        {
+          "id": "PYSEC-2021-142",
+          "fix_versions": [
+            "5.4"
+          ],
+          "aliases": [
+            "CVE-2020-14343"
+          ],
+          "description": "exemplo"
+        }
+      ]
+    }
+  ],
+  "fixes": []
+}

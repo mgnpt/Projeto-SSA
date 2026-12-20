@@ -1,0 +1,16 @@
+[
+  {
+    "code": "DL3008",
+    "level": "warning",
+    "file": "-",
+    "line": 12,
+    "message": "Pin versions in apt get install"
+  },
+  {
+    "code": "DL3000",
+    "level": "error",
+    "file": "-",
+    "line": 20,
+    "message": "Use absolute WORKDIR"
+  }
+]

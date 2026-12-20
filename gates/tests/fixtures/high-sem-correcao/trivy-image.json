@@ -1,0 +1,16 @@
+{
+  "SchemaVersion": 2,
+  "Results": [
+    {
+      "Target": "img",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-EXEMPLO-0001",
+          "PkgName": "libexemplo",
+          "InstalledVersion": "1.0",
+          "Severity": "HIGH"
+        }
+      ]
+    }
+  ]
+}

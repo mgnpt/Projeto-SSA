@@ -1,0 +1,9 @@
+# Caminhos excluídos quando o Semgrep corre sobre ESTE repositório (formato --exclude).
+#   linkding/ e reports/: no Jenkins ficam dentro do workspace, mas não são código nosso
+linkding
+reports
+#   casos de teste das regras custom: têm código vulnerável de propósito (anotações ruleid)
+tools/semgrep/rules
+#   fixtures e evidências: JSON gerado, não é código
+gates/tests/fixtures
+docs/evidencias

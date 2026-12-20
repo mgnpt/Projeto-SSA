@@ -1,0 +1,9 @@
+# Caminhos do linkding excluídos do Semgrep (um padrão por linha, formato --exclude).
+# Justificação: não fazem parte do código que corre em produção.
+#   testes unitários e e2e: código de teste, gera falsos positivos (pedidos sem timeout em mocks, etc.)
+bookmarks/tests
+bookmarks/tests_e2e
+#   scripts/: ferramentas de desenvolvimento (changelog, setups de teste), não vão para a imagem
+scripts
+#   migrações: geradas pelo Django
+bookmarks/migrations

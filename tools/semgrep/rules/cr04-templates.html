@@ -1,0 +1,15 @@
+{# Casos de teste da regra cr04-template-preview-safe #}
+<div class="preview">
+  <!-- ruleid: cr04-template-preview-safe -->
+  <h3>{{ bookmark.preview_title|safe }}</h3>
+  <!-- ruleid: cr04-template-preview-safe -->
+  <span>{{ bookmark.category | safe }}</span>
+  <!-- ok: cr04-template-preview-safe -->
+  <p>{{ bookmark.preview_description }}</p>
+  <!-- ok: cr04-template-preview-safe -->
+  <img src="{{ bookmark.preview_image_url }}" alt="">
+  <!-- ruleid: cr04-template-preview-safe -->
+  {% autoescape off %}{{ bookmark.preview_description }}{% endautoescape %}
+  <!-- ok: cr04-template-preview-safe -->
+  <form action="{{ bookmark_list.action_url|safe }}"></form>
+</div>

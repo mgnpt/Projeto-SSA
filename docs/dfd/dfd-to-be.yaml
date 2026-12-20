@@ -1,0 +1,56 @@
+# =====================================================================================
+#  DFD TO-BE: linkding v1.46.2 + CR-04 (serviço externo de previews)
+#
+#  Construído por cima do DFD AS-IS (base). Só se descreve aqui o delta:
+#    add:   elementos, zonas e fluxos NOVOS        (verde no diagrama)
+#    alter: elementos e fluxos ALTERADOS + nota    (laranja no diagrama)
+#  IDs novos continuam a numeração do AS-IS (EE9+, P7+, DS7+, TB6+, DF40+), deixando
+#  folga para acrescentar elementos ao AS-IS sem colisões.
+#
+#  Gerar diagramas:  python3 docs/dfd/gen_dfd.py
+#  Se o DFD AS-IS mudar (dfd-as-is.yaml), confirmar que os IDs referidos em
+#  "alter" e nos fluxos (P1, P2, P4, P5, DS1, DS3, DS5, DF3, DF5, DF11, DF12) continuam a
+#  designar os mesmos elementos; o gerador falha se algum deixar de existir.
+# =====================================================================================
+title: "DFD TO-BE: linkding v1.46.2 + CR-04 (serviço externo de previews)"
+base: dfd-as-is.yaml
+
+add:
+  zones:
+    - id: TB6
+      name: "Fornecedor de previews (terceiro)"
+      detail: "NOVA fronteira: linkding -> API do fornecedor e hosts de imagem que ele indica"
+
+  elements:
+    - {id: EE9,  kind: ee, name: "API do fornecedor de previews", detail: "único fornecedor, HTTPS + API key", zone: TB6}
+    - {id: EE10, kind: ee, name: "Host da imagem de preview", detail: "URL devolvido pelo fornecedor", zone: TB6}
+    - {id: P7,   kind: p,  name: "Cliente da API de previews", detail: "tarefa Huey assíncrona; timeout, circuit breaker, fallback", zone: TB1}
+    - {id: DS7,  kind: ds, name: "Configuração do fornecedor", detail: "URL da API, API key (segredo), opt-in", zone: TB2}
+
+  flows:
+    - {id: DF40, src: EE2, dst: P4,  label: "configurar API key e ativar o serviço"}
+    - {id: DF41, src: P4,  dst: DS7, label: "guardar API key / settings"}
+    - {id: DF42, src: DS7, dst: P7,  label: "API key, URL da API"}
+    - {id: DF43, src: DS5, dst: P7,  label: "tarefa 'obter preview' (id do bookmark)"}
+    - {id: DF44, src: DS1, dst: P7,  label: "URL do bookmark"}
+    - {id: DF45, src: P7,  dst: EE9, label: "URL do bookmark + API key (HTTPS)"}
+    - {id: DF46, src: EE9, dst: P7,  label: "JSON: título, descrição, categoria, URL da imagem"}
+    - {id: DF47, src: P7,  dst: DS1, label: "guardar campos de preview"}
+    - {id: DF48, src: EE1, dst: EE10, label: "GET à imagem (opção A: browser carrega)", alternative: true}
+    - {id: DF49, src: P7,  dst: EE10, label: "GET à imagem (opção B: servidor descarrega)", alternative: true}
+    - {id: DF50, src: EE10, dst: P7, label: "imagem (opção B)", alternative: true}
+    - {id: DF51, src: P7,  dst: DS3, label: "imagem de preview (opção B)", alternative: true}
+
+alter:
+  elements:
+    P1:  "templates mostram título, descrição, categoria e imagem vindos do fornecedor"
+    P2:  "serializer expõe os campos de preview (leitura)"
+    P4:  "nova secção de settings: URL da API, API key (só superuser), ativar/desativar"
+    DS1: "modelo Bookmark com preview_title, preview_description, preview_category, preview_image_url, preview_status"
+    DS3: "opção B: guarda imagens descarregadas do host indicado pelo fornecedor"
+    DS5: "nova tarefa na fila: obter preview"
+  flows:
+    DF3:  "páginas incluem dados do fornecedor; na opção A, um URL de imagem externo"
+    DF5:  "JSON da API inclui os campos de preview"
+    DF11: "enfileira também a tarefa de preview ao criar/editar"
+    DF12: "enfileira também a tarefa de preview ao criar/editar"

@@ -1,0 +1,231 @@
+# Exceções versionadas aos Security Gates (lidas por gates/gates.py).
+#
+# Uma exceção NÃO apaga o achado: retira-o da decisão do gate e lista-o em "Riscos aceites"
+# no gate-summary.md. Quando expira, o achado volta a contar e o gate volta a falhar/sinalizar.
+#
+# Campos obrigatórios: id, tool, justification (>= 20 caracteres), owner, expires (AAAA-MM-DD)
+# e pelo menos um de: rule (id da regra/CVE), path (prefixo do ficheiro/local), package.
+#   - tool: gitleaks | semgrep | bandit | pip-audit | osv-scanner | npm-audit | trivy | hadolint | zap
+#   - rule "*" só é aceite junto com path ou package (nunca uma ferramenta inteira)
+#   - refs: opcional, ameaças/mitigações do relatório que a exceção toca
+# Validade máxima recomendada: 120 dias (o gate avisa se for maior) e avisa 14 dias antes de expirar.
+#
+# Distinção usada no projeto:
+#   * afinação da ferramenta (ruído, regras duplicadas) -> configs em tools/ (com comentário)
+#   * falso positivo ou risco aceite num achado concreto -> AQUI, com responsável e data
+#
+# As exceções abaixo cobrem achados REAIS do linkding v1.46.2, revistos com o build #2 do Jenkins
+# (2026-12-20).
+#
+# O que NÃO tem exceção, de propósito: os pacotes Debian da imagem com correção disponível
+# (perl-base, util-linux, sqlite, apt, gzip, passwd...). Resolvem-se reconstruindo a imagem sobre uma
+# base atualizada, sem mexer no código do linkding, por isso não são risco aceitável e o gate da main
+# continua a dar FAIL por eles.
+
+exceptions:
+  # ----------------------------------------------------------------- secrets
+  - id: EX-001
+    tool: gitleaks
+    path:
+      - scripts/unsecure-test-setups/      # nome da pasta no histórico git
+      - scripts/test-environments/         # nome atual na árvore de trabalho da v1.46.2
+    justification: >-
+      Falso positivo de contexto. Chave privada e client secret de um setup de laboratório do autor
+      do linkding para testar OIDC com Authelia (a pasta chama-se "unsecure-test-setups"). Não é usado
+      pela aplicação nem entra na imagem. Não é um secret nosso nem de produção, por isso não há rotação a fazer.
+    owner: "Tomás"
+    expires: 2027-01-31
+
+  # ----------------------------------------------------------------- SAST
+  - id: EX-002
+    tool: semgrep
+    rule: cr04-ssrf-url-de-terceiro
+    path: bookmarks/services/preview_image_loader.py
+    justification: >-
+      Verdadeiro positivo no AS-IS, aceite porque é comportamento do linkding original que não
+      podemos alterar: o servidor descarrega o og:image indicado pela página. A funcionalidade está
+      desligada por omissão (UserProfile.enable_preview_images=False) e o SSRF é cego (só guarda a
+      resposta se o Content-Type for imagem). Fica registado como ameaça AS-IS e a mitigação M-CR-06
+      aplica-se também aqui.
+    owner: "Tomás"
+    expires: 2027-01-31
+    refs: [T-CR-06, M-CR-06]
+
+  - id: EX-003
+    tool: bandit
+    rule: B324
+    path: bookmarks/
+    justification: >-
+      Falso positivo. O MD5 é usado para gerar nomes de ficheiro de previews e o hash do CSS
+      personalizado (cache busting), não para segurança. A correção a sugerir ao upstream é
+      hashlib.md5(..., usedforsecurity=False).
+    owner: "Tomás"
+    expires: 2027-01-31
+
+  - id: EX-004
+    tool: bandit
+    rule: B602
+    path: bookmarks/services/monolith.py
+    justification: >-
+      Padrão perigoso (shell=True com o URL interpolado entre aspas), mas em código morto:
+      create_snapshot() do monolith não é chamado em nenhum ponto do linkding v1.46.2 (o comentário
+      no ficheiro confirma que os snapshots passaram a usar single-file). Sem caminho de exploração.
+      Se voltar a ser usado, é injeção de comandos e o gate tem de falhar.
+    owner: "Tomás"
+    expires: 2027-01-31
+
+  - id: EX-005
+    tool: semgrep
+    rule: subprocess-shell-true
+    path: bookmarks/services/monolith.py
+    justification: >-
+      O mesmo achado do EX-004, agora visto pelo Semgrep (ruleset p/python, só ativo com acesso a
+      semgrep.dev, como no Jenkins). create_snapshot() só é chamado em bookmarks/tests/test_monolith_service.py;
+      o código de produção usa singlefile.create_snapshot() (bookmarks/services/assets.py). Correção a
+      propor ao upstream: apagar o módulo ou passar argumentos em lista sem shell=True.
+    owner: "Tomás"
+    expires: 2027-01-31
+
+  # ----------------------------------------------------------------- SCA Python (uv.lock do linkding v1.46.2)
+  # O enunciado fixa a versão 1.46.2: não podemos atualizar as dependências do projeto analisado.
+  # O risco fica aceite e visível no gate-summary; a recomendação é atualizar o linkding.
+  - id: EX-010
+    tool: pip-audit
+    package: django
+    justification: >-
+      Django 6.0.7 vem fixado no uv.lock do linkding v1.46.2 (versão imposta pelo enunciado).
+      Dependência de runtime: risco real, aceite só no contexto do trabalho. Correção: 6.0.8 ou superior.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-011
+    tool: pip-audit
+    package: djangorestframework
+    justification: >-
+      DRF 3.16.1 vem fixado no uv.lock do linkding v1.46.2 (REST API). Runtime, risco real
+      aceite no contexto do trabalho. Correção: 3.18.2.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-012
+    tool: pip-audit
+    package: pyjwt
+    justification: >-
+      PyJWT 2.13.0 vem fixado no uv.lock do linkding v1.46.2. Só é exercido com OIDC ativo
+      (LD_ENABLE_OIDC, desligado por omissão). Uma das vulnerabilidades não tem correção. Correção: 2.15.0.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-013
+    tool: pip-audit
+    package: urllib3
+    justification: >-
+      urllib3 2.7.0 (transitiva do requests) fixada no uv.lock do linkding v1.46.2. É usada em todos
+      os pedidos de saída, incluindo os do CR-04. Correção: 2.8.0.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-014
+    tool: pip-audit
+    package: soupsieve
+    justification: >-
+      soupsieve 2.8.4 (transitiva do BeautifulSoup, usada no parsing de metadados) fixada no
+      uv.lock do linkding v1.46.2. Correção: 2.9.0 ou superior.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-015
+    tool: pip-audit
+    package: certifi
+    justification: >-
+      certifi 2025.11.12 (bundle de CAs) fixado no uv.lock do linkding v1.46.2. Relevante para a
+      validação TLS do fornecedor de previews (T-CR-07). Correção: 2026.10.18.
+    owner: "Tomás"
+    expires: 2027-01-31
+    refs: [T-CR-07]
+
+  # ----------------------------------------------------------------- SCA da imagem (Trivy, pacotes Python)
+  # São os mesmos pacotes do uv.lock aceites em EX-010..EX-015, agora vistos pelo Trivy dentro da imagem.
+  # As exceções são por ferramenta, por isso repetem-se aqui com a mesma razão: a versão vem fixada pelo
+  # linkding v1.46.2 imposto no enunciado. Não cobrem os pacotes Debian da imagem (ver nota no topo).
+  - id: EX-040
+    tool: trivy-image
+    package: Django
+    justification: Mesmo pacote e versão do EX-010 (Django 6.0.7 fixado pelo linkding v1.46.2), visto na imagem.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-041
+    tool: trivy-image
+    package: djangorestframework
+    justification: Mesmo pacote e versão do EX-011 (DRF 3.16.1 fixado pelo linkding v1.46.2), visto na imagem.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-042
+    tool: trivy-image
+    package: PyJWT
+    justification: Mesmo pacote e versão do EX-012 (PyJWT 2.13.0, só usado com OIDC ativo), visto na imagem.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-043
+    tool: trivy-image
+    package: urllib3
+    justification: Mesmo pacote e versão do EX-013 (urllib3 2.7.0, transitiva do requests), visto na imagem.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-044
+    tool: trivy-image
+    package: soupsieve
+    justification: Mesmo pacote e versão do EX-014 (soupsieve 2.8.4, transitiva do BeautifulSoup), visto na imagem.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-045
+    tool: trivy-image
+    package: certifi
+    justification: Mesmo pacote e versão do EX-015 (bundle de CAs certifi 2025.11.12), visto na imagem.
+    owner: "Tomás"
+    expires: 2027-01-31
+    refs: [T-CR-07]
+
+  # ----------------------------------------------------------------- SCA npm (só ferramentas de build)
+  # As "dependencies" do package.json do linkding são rollup/postcss/cssnano e respetivas transitivas:
+  # correm só no build do frontend; o resultado é um bundle estático. Os HIGH com correção afetam
+  # a máquina de build (DoS, glob matching), não o linkding em execução.
+  - id: EX-020
+    tool: npm-audit
+    package: browserslist
+    justification: Ferramenta de build (transitiva de postcss/cssnano). DoS só durante o build; não chega ao bundle.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-021
+    tool: npm-audit
+    package: nanoid
+    justification: Transitiva do postcss no build. O problema exige gerador custom com size 0, que o build não usa.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-022
+    tool: npm-audit
+    package: picomatch
+    justification: Glob matching do tooling de build (rollup/postcss-cli). Não é usado pelo código que corre no browser.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-023
+    tool: npm-audit
+    package: source-map-js
+    justification: Usado pelo postcss para source maps durante o build. DoS só no build; não vai para o runtime.
+    owner: "Tomás"
+    expires: 2027-01-31
+  - id: EX-024
+    tool: npm-audit
+    package: svgo
+    justification: >-
+      Otimização de SVG pelo cssnano no build. Os SVG processados são os do próprio repositório,
+      não input de utilizadores.
+    owner: "Tomás"
+    expires: 2027-01-31
+
+  # ----------------------------------------------------------------- IaC
+  # Relatórios do estágio "Trivy config" do Jenkinsfile.
+  - id: EX-030
+    tool: trivy-config
+    path: linkding/docker/alpine.Dockerfile
+    justification: >-
+      O pipeline só constrói linkding/docker/default.Dockerfile (estágio "Build da imagem"). O
+      alpine.Dockerfile é analisado porque o Trivy recebe a pasta linkding/docker inteira, mas não gera
+      nenhuma imagem que corra. Se o alvo do build mudar para alpine, a exceção deixa de se aplicar.
+    owner: "Tomás"
+    expires: 2027-01-31

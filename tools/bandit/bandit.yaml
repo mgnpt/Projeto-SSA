@@ -1,0 +1,14 @@
+# Configuração do Bandit (opcional, para comparar com o Semgrep).
+# Corre só sobre bookmarks/ (código da aplicação). Testes e migrações ficam de fora.
+#
+# "skips" = afinação da ferramenta (ruído/duplicados), NÃO aceitação de risco.
+# Achados reais que se decidem aceitar vão para gates/exceptions.yaml com responsável e expiração.
+exclude_dirs:
+  - bookmarks/tests
+  - bookmarks/tests_e2e
+  - bookmarks/migrations
+skips:
+  # B308 (mark_safe, lista de chamadas proibidas) duplica B703 (django_mark_safe) na mesma linha.
+  - B308
+  # B404 só assinala "import subprocess"; o uso real é coberto por B602/B603.
+  - B404

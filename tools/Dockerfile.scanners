@@ -1,0 +1,39 @@
+# Imagem com as ferramentas de análise de código, versões fixas.
+# Usada pelos estágios do Jenkins do Jenkinsfile:
+#   docker build -t ssa-scanners:1 -f tools/Dockerfile.scanners tools/
+# As versões são as mesmas com que os relatórios de exemplo em reports/ foram gerados.
+FROM node:22-bookworm-slim AS node
+
+FROM python:3.13-slim-bookworm
+ARG GITLEAKS_VERSION=8.28.0
+ARG GITLEAKS_SHA256=a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+ARG SYFT_VERSION=1.33.0
+ARG SYFT_SHA256=adc1b944a827ed3432bcd9f1dbdbc8fa3c0dca7d3d449e7084c90248c2c6cb50
+ARG OSV_VERSION=2.2.3
+ARG OSV_SHA256=8cdb138b36cdb9c99c455cafb32a1c83e1823448dc00e1c8ab9afe474a5e93f0
+
+# node + npm (npm audit) copiados da imagem oficial
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; cd /tmp; \
+    curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"; \
+    echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -; \
+    tar xzf gitleaks.tgz -C /usr/local/bin gitleaks; \
+    curl -sSfL -o syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"; \
+    echo "${SYFT_SHA256}  syft.tgz" | sha256sum -c -; \
+    tar xzf syft.tgz -C /usr/local/bin syft; \
+    curl -sSfL -o /usr/local/bin/osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"; \
+    echo "${OSV_SHA256}  /usr/local/bin/osv-scanner" | sha256sum -c -; \
+    chmod +x /usr/local/bin/osv-scanner; rm -f /tmp/*.tgz
+
+RUN pip install --no-cache-dir semgrep==1.188.0 bandit==1.9.4 pip-audit==2.10.1 uv==0.11.32 pyyaml==6.0.3
+
+# O Jenkins corre "docker.inside" com o utilizador do agente; git precisa de confiar no workspace.
+RUN git config --system --add safe.directory '*'
+ENV SEMGREP_SEND_METRICS=off

@@ -1,0 +1,92 @@
+digraph DFD {
+  graph [rankdir=LR, fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.9, labelloc=t, label=<<B>DFD TO-BE: linkding v1.46.2 + CR-04 (serviço externo de previews)</B><BR/><FONT POINT-SIZE="9">preto = existente · verde = novo (CR-04) · laranja = alterado · tracejado = alternativa · vermelho tracejado = trust boundary</FONT>>];
+  node [fontname="DejaVu Sans", fontsize=10, margin="0.12,0.06"];
+  edge [fontname="DejaVu Sans", fontsize=8];
+  "EE1" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE1</B><BR/>Utilizador<BR/><FONT POINT-SIZE="9">browser</FONT>>];
+  "EE2" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE2</B><BR/>Administrador<BR/><FONT POINT-SIZE="9">superuser</FONT>>];
+  "EE3" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE3</B><BR/>Cliente da REST API<BR/><FONT POINT-SIZE="9">extensão, apps, scripts</FONT>>];
+  subgraph "cluster_TB1" {
+    label=<<B>TB1</B> Servidor linkding (container Docker)>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+    "P1" [shape=ellipse, style="filled", fillcolor="#fff0dd", color="#c25e00", penwidth=2, label=<<B>P1</B><FONT POINT-SIZE="9" COLOR="#c25e00">  [ALTERADO]</FONT><BR/>Interface web<BR/><FONT POINT-SIZE="9">views + templates Django</FONT>>];
+    "P2" [shape=ellipse, style="filled", fillcolor="#fff0dd", color="#c25e00", penwidth=2, label=<<B>P2</B><FONT POINT-SIZE="9" COLOR="#c25e00">  [ALTERADO]</FONT><BR/>REST API<BR/><FONT POINT-SIZE="9">Django REST Framework</FONT>>];
+    "P3" [shape=ellipse, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>P3</B><BR/>Autenticação<BR/><FONT POINT-SIZE="9">sessão, token, OIDC, proxy</FONT>>];
+    "P5" [shape=ellipse, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>P5</B><BR/>Worker de tarefas<BR/><FONT POINT-SIZE="9">Huey: favicons, previews, snapshots</FONT>>];
+    "P6" [shape=ellipse, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>P6</B><BR/>Carregador de metadados<BR/><FONT POINT-SIZE="9">website_loader</FONT>>];
+    "P7" [shape=ellipse, style="filled", fillcolor="#e3f4e8", color="#1b7f3b", penwidth=2, label=<<B>P7</B><FONT POINT-SIZE="9" COLOR="#1b7f3b">  [NOVO]</FONT><BR/>Cliente da API de previews<BR/><FONT POINT-SIZE="9">tarefa Huey assíncrona; timeout, circuit breaker, fallback</FONT>>];
+    subgraph "cluster_TB4" {
+      label=<<B>TB4</B> Zona de administração (só superuser)>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+      "P4" [shape=ellipse, style="filled", fillcolor="#fff0dd", color="#c25e00", penwidth=2, label=<<B>P4</B><FONT POINT-SIZE="9" COLOR="#c25e00">  [ALTERADO]</FONT><BR/>Settings globais e Django Admin<BR/><FONT POINT-SIZE="9">is_superuser</FONT>>];
+    }
+    subgraph "cluster_TB2" {
+      label=<<B>TB2</B> Armazenamento local (volume data/ + BD)>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+      "DS1" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="2" CELLSPACING="0" CELLPADDING="6" COLOR="#c25e00"><TR><TD SIDES="TB" BGCOLOR="#fff0dd"><B>DS1</B><FONT POINT-SIZE="9" COLOR="#c25e00">  [ALTERADO]</FONT><BR/>Base de dados<BR/><FONT POINT-SIZE="9">SQLite/PostgreSQL: users, bookmarks, tags, tokens, settings</FONT></TD></TR></TABLE>>];
+      "DS2" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#333333"><TR><TD SIDES="TB" BGCOLOR="#ffffff"><B>DS2</B><BR/>data/favicons</TD></TR></TABLE>>];
+      "DS3" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="2" CELLSPACING="0" CELLPADDING="6" COLOR="#c25e00"><TR><TD SIDES="TB" BGCOLOR="#fff0dd"><B>DS3</B><FONT POINT-SIZE="9" COLOR="#c25e00">  [ALTERADO]</FONT><BR/>data/previews</TD></TR></TABLE>>];
+      "DS4" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#333333"><TR><TD SIDES="TB" BGCOLOR="#ffffff"><B>DS4</B><BR/>data/assets<BR/><FONT POINT-SIZE="9">snapshots HTML, uploads</FONT></TD></TR></TABLE>>];
+      "DS5" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="2" CELLSPACING="0" CELLPADDING="6" COLOR="#c25e00"><TR><TD SIDES="TB" BGCOLOR="#fff0dd"><B>DS5</B><FONT POINT-SIZE="9" COLOR="#c25e00">  [ALTERADO]</FONT><BR/>Fila de tarefas<BR/><FONT POINT-SIZE="9">data/tasks.sqlite3</FONT></TD></TR></TABLE>>];
+      "DS6" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#333333"><TR><TD SIDES="TB" BGCOLOR="#ffffff"><B>DS6</B><BR/>Configuração<BR/><FONT POINT-SIZE="9">variáveis LD_*, secretkey.txt</FONT></TD></TR></TABLE>>];
+      "DS7" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="2" CELLSPACING="0" CELLPADDING="6" COLOR="#1b7f3b"><TR><TD SIDES="TB" BGCOLOR="#e3f4e8"><B>DS7</B><FONT POINT-SIZE="9" COLOR="#1b7f3b">  [NOVO]</FONT><BR/>Configuração do fornecedor<BR/><FONT POINT-SIZE="9">URL da API, API key (segredo), opt-in</FONT></TD></TR></TABLE>>];
+    }
+  }
+  subgraph "cluster_TB3" {
+    label=<<B>TB3</B> Serviços externos na Internet>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+    "EE4" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE4</B><BR/>Websites dos bookmarks<BR/><FONT POINT-SIZE="9">páginas e imagens og:image</FONT>>];
+    "EE5" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE5</B><BR/>Fornecedor de favicons<BR/><FONT POINT-SIZE="9">LD_FAVICON_PROVIDER (Google)</FONT>>];
+    "EE6" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE6</B><BR/>Internet Archive<BR/><FONT POINT-SIZE="9">Wayback Machine</FONT>>];
+  }
+  subgraph "cluster_TB5" {
+    label=<<B>TB5</B> Identidade externa (opcional)>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+    "EE7" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE7</B><BR/>Fornecedor OIDC<BR/><FONT POINT-SIZE="9">opcional</FONT>>];
+    "EE8" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE8</B><BR/>Auth proxy<BR/><FONT POINT-SIZE="9">header REMOTE_USER, opcional</FONT>>];
+  }
+  subgraph "cluster_TB6" {
+    label=<<B>TB6 [NOVA]</B> Fornecedor de previews (terceiro)>; labeljust=l; style="dashed,rounded"; color="#1b7f3b"; penwidth=2; fontcolor="#1b7f3b";
+    "EE9" [shape=box, style="filled", fillcolor="#e3f4e8", color="#1b7f3b", penwidth=2, label=<<B>EE9</B><FONT POINT-SIZE="9" COLOR="#1b7f3b">  [NOVO]</FONT><BR/>API do fornecedor de previews<BR/><FONT POINT-SIZE="9">único fornecedor, HTTPS + API key</FONT>>];
+    "EE10" [shape=box, style="filled", fillcolor="#e3f4e8", color="#1b7f3b", penwidth=2, label=<<B>EE10</B><FONT POINT-SIZE="9" COLOR="#1b7f3b">  [NOVO]</FONT><BR/>Host da imagem de preview<BR/><FONT POINT-SIZE="9">URL devolvido pelo fornecedor</FONT>>];
+  }
+  "EE1" -> "P3" [color="#333333", fontcolor="#333333", label="DF1: credenciais / cookie de sessão"];
+  "EE1" -> "P1" [color="#333333", fontcolor="#333333", label="DF2: pedidos HTTP (criar, editar, pesquisar)"];
+  "P1" -> "EE1" [color="#c25e00", fontcolor="#c25e00", label="DF3: páginas HTML (bookmarks, títulos, descrições, imagens)", penwidth=2];
+  "EE3" -> "P2" [color="#333333", fontcolor="#333333", label="DF4: pedidos REST + token"];
+  "P2" -> "EE3" [color="#c25e00", fontcolor="#c25e00", label="DF5: JSON de bookmarks", penwidth=2];
+  "P1" -> "DS1" [color="#333333", fontcolor="#333333", label="DF6: ler/escrever bookmarks", dir=both];
+  "P2" -> "DS1" [color="#333333", fontcolor="#333333", label="DF7: ler/escrever bookmarks", dir=both];
+  "P3" -> "DS1" [color="#333333", fontcolor="#333333", label="DF8: utilizadores, sessões, tokens", dir=both];
+  "EE2" -> "P4" [color="#333333", fontcolor="#333333", label="DF9: alterar settings globais / utilizadores"];
+  "P4" -> "DS1" [color="#333333", fontcolor="#333333", label="DF10: GlobalSettings, utilizadores", dir=both];
+  "P1" -> "DS5" [color="#c25e00", fontcolor="#c25e00", label="DF11: enfileirar tarefas", penwidth=2];
+  "P2" -> "DS5" [color="#c25e00", fontcolor="#c25e00", label="DF12: enfileirar tarefas", penwidth=2];
+  "DS5" -> "P5" [color="#333333", fontcolor="#333333", label="DF13: tarefas"];
+  "P5" -> "EE5" [color="#333333", fontcolor="#333333", label="DF14: domínio do bookmark"];
+  "EE5" -> "P5" [color="#333333", fontcolor="#333333", label="DF15: ícone"];
+  "P5" -> "EE6" [color="#333333", fontcolor="#333333", label="DF16: URL a arquivar"];
+  "EE6" -> "P5" [color="#333333", fontcolor="#333333", label="DF17: URL do snapshot"];
+  "P6" -> "EE4" [color="#333333", fontcolor="#333333", label="DF18: GET ao URL do bookmark"];
+  "EE4" -> "P6" [color="#333333", fontcolor="#333333", label="DF19: HTML (title, description, og:image)"];
+  "P5" -> "EE4" [color="#333333", fontcolor="#333333", label="DF20: GET ao og:image"];
+  "EE4" -> "P5" [color="#333333", fontcolor="#333333", label="DF21: imagem de preview"];
+  "P5" -> "DS2" [color="#333333", fontcolor="#333333", label="DF22: favicon"];
+  "P5" -> "DS3" [color="#333333", fontcolor="#333333", label="DF23: imagem de preview"];
+  "P5" -> "DS1" [color="#333333", fontcolor="#333333", label="DF24: favicon_file, preview_image_file, snapshot"];
+  "DS2" -> "P1" [color="#333333", fontcolor="#333333", label="DF25: favicons (estáticos)"];
+  "DS3" -> "P1" [color="#333333", fontcolor="#333333", label="DF26: previews (estáticos)"];
+  "P1" -> "P6" [color="#333333", fontcolor="#333333", label="DF27: URL -> título/descrição (formulário)", dir=both];
+  "P2" -> "P6" [color="#333333", fontcolor="#333333", label="DF28: URL -> metadados (/api/bookmarks/check)", dir=both];
+  "P5" -> "P6" [color="#333333", fontcolor="#333333", label="DF29: URL -> og:image", dir=both];
+  "P5" -> "DS4" [color="#333333", fontcolor="#333333", label="DF30: snapshots HTML"];
+  "EE7" -> "P3" [color="#333333", fontcolor="#333333", label="DF31: authorization code / ID token", dir=both];
+  "EE8" -> "P3" [color="#333333", fontcolor="#333333", label="DF32: header com o utilizador"];
+  "DS6" -> "P3" [color="#333333", fontcolor="#333333", label="DF33: SECRET_KEY, LD_*"];
+  "EE2" -> "P4" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF40: configurar API key e ativar o serviço", penwidth=2];
+  "P4" -> "DS7" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF41: guardar API key / settings", penwidth=2];
+  "DS7" -> "P7" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF42: API key, URL da API", penwidth=2];
+  "DS5" -> "P7" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF43: tarefa 'obter preview' (id do bookmark)", penwidth=2];
+  "DS1" -> "P7" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF44: URL do bookmark", penwidth=2];
+  "P7" -> "EE9" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF45: URL do bookmark + API key (HTTPS)", penwidth=2];
+  "EE9" -> "P7" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF46: JSON: título, descrição, categoria, URL da imagem", penwidth=2];
+  "P7" -> "DS1" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF47: guardar campos de preview", penwidth=2];
+  "EE1" -> "EE10" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF48: GET à imagem (opção A: browser carrega)", penwidth=2, style=dashed];
+  "P7" -> "EE10" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF49: GET à imagem (opção B: servidor descarrega)", penwidth=2, style=dashed];
+  "EE10" -> "P7" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF50: imagem (opção B)", penwidth=2, style=dashed];
+  "P7" -> "DS3" [color="#1b7f3b", fontcolor="#1b7f3b", label="DF51: imagem de preview (opção B)", penwidth=2, style=dashed];
+}

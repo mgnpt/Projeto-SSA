@@ -1,0 +1,386 @@
+# Fonte única das ameaças, riscos e mitigações da arquitetura AS-IS (secções 3.1, 4.1 e 5).
+# Gerar o Markdown e o CSV:  python3 docs/threats/gen_threats.py
+# Usa a mesma escala do CR-04 (definida em cr04.yaml, campo scale). Os elementos referem o DFD AS-IS (2.4).
+# Cada cenário foi confirmado no código da v1.46.2 (ficheiros indicados em "existing" ou no cenário).
+
+threats:
+  - id: T-AS-01
+    stride: S
+    title: "Força bruta e credential stuffing no login"
+    dfd: [EE1, DF1, P3, DS1]
+    scenario: >-
+      O formulário de login (/login/) e a autenticação de sessão não limitam tentativas: o linkding não usa
+      django-axes, django-ratelimit nem throttling do DRF. Numa instância exposta à Internet, um atacante
+      testa listas de passwords vazadas contra o nome do superuser (muitas vezes "admin", definido por
+      LD_SUPERUSER_NAME) até acertar.
+    existing: "Validadores de password do Django (AUTH_PASSWORD_VALIDATORS) e hash PBKDF2. Sem limite de tentativas nem MFA no login local."
+    p: 3
+    i: 4
+    mitigations: [M-AS-01, M-AS-02, M-AS-13]
+    p_res: 1
+    i_res: 4
+
+  - id: T-AS-02
+    stride: S
+    title: "Header do auth proxy forjado (LD_ENABLE_AUTH_PROXY)"
+    dfd: [EE8, DF32, P3, TB5]
+    scenario: >-
+      Com LD_ENABLE_AUTH_PROXY=True, o CustomRemoteUserMiddleware autentica qualquer pedido que traga o header
+      configurado (por omissão REMOTE_USER) e o RemoteUserBackend cria o utilizador se não existir. Se a porta
+      9090 do container ficar acessível sem passar pelo proxy (porta publicada no host, outra máquina na mesma
+      rede Docker), ou se o proxy não apagar o header vindo do cliente, basta enviar "Remote-User: admin" para
+      entrar como superuser.
+    existing: "Funcionalidade desligada por omissão. A documentação avisa que o proxy tem de controlar o header, mas o linkding não o verifica."
+    p: 2
+    i: 5
+    mitigations: [M-AS-03]
+    p_res: 1
+    i_res: 5
+
+  - id: T-AS-03
+    stride: S
+    title: "Tomada de conta via OIDC por associação de email"
+    dfd: [EE7, DF31, P3, DS1]
+    scenario: >-
+      Com OIDC ativo, o mozilla-django-oidc associa a identidade à conta local pelo email
+      (OIDC_USERNAME_CLAIM=email por omissão). Se o fornecedor de identidade deixar um utilizador definir um
+      email sem o verificar (IdP social ou self-service mal configurado), esse utilizador entra na conta
+      linkding que tem o mesmo email, incluindo a do superuser.
+    existing: "OIDC desligado por omissão; PKCE e verificação TLS ligados por omissão (OIDC_USE_PKCE, OIDC_VERIFY_SSL)."
+    p: 2
+    i: 5
+    mitigations: [M-AS-04]
+    p_res: 1
+    i_res: 5
+
+  - id: T-AS-04
+    stride: I
+    title: "Sessões e tokens em claro na rede (HTTP sem TLS)"
+    dfd: [EE1, DF1, DF2, EE3, DF4, TB1]
+    scenario: >-
+      A imagem serve HTTP simples na porta 9090. Não há SESSION_COOKIE_SECURE, CSRF_COOKIE_SECURE nem HSTS nos
+      settings, por isso, se o administrador não puser um reverse proxy com TLS, o cookie ld_sessionid e o header
+      "Authorization: Token ..." da extensão e das apps passam em claro. Quem estiver na mesma rede (Wi-Fi
+      partilhado, rede doméstica) copia-os e usa a conta durante as 2 semanas de validade da sessão.
+    existing: "Nenhum na aplicação; depende de o administrador configurar TLS à frente do linkding."
+    p: 3
+    i: 4
+    mitigations: [M-AS-05]
+    p_res: 1
+    i_res: 4
+
+  - id: T-AS-05
+    stride: I
+    title: "Tokens da API e do RSS sem expiração, em claro na BD e no URL"
+    dfd: [DS1, P2, DF4, P1, DF3]
+    scenario: >-
+      ApiToken e FeedToken (bookmarks/models.py) guardam a chave em texto claro e não expiram. O token do RSS vai
+      no próprio URL (/feeds/<key>/all), que fica no leitor de RSS, em logs de proxies e no histórico. Quem o obtiver
+      lê todos os bookmarks do utilizador, incluindo os privados, até o utilizador o apagar à mão; quem obtiver
+      um ApiToken (backup, extensão comprometida) tem leitura e escrita.
+    existing: "Chaves aleatórias de 160 bits (os.urandom(20)); o utilizador pode apagar tokens nas settings."
+    p: 3
+    i: 3
+    mitigations: [M-AS-06, M-AS-14]
+    p_res: 2
+    i_res: 3
+
+  - id: T-AS-06
+    stride: E
+    title: "SSRF pelo carregamento de metadados (/api/bookmarks/check e criação de bookmarks)"
+    dfd: [EE3, DF28, P2, P6, DF18, DF19, EE4, TB3]
+    scenario: >-
+      GET /api/bookmarks/check/?url=http://192.168.1.1/ (ou criar um bookmark com esse URL) faz o servidor pedir o URL
+      com requests.get (website_loader.load_page), sem filtrar IPs privados, loopback, link-local (169.254.169.254)
+      nem redirects. A resposta devolve o <title> e a meta description da página interna. Qualquer utilizador
+      autenticado usa o linkding como proxy para mapear e ler cabeçalhos HTML de serviços internos que não estão
+      expostos à Internet.
+    existing: "Só utilizadores autenticados; só se lê até </head> e no máximo 5 MB; timeout de 10 s por leitura."
+    p: 4
+    i: 3
+    mitigations: [M-AS-07, M-AS-08]
+    p_res: 1
+    i_res: 3
+
+  - id: T-AS-07
+    stride: I
+    title: "SSRF de leitura completa através dos snapshots HTML (imagem plus)"
+    dfd: [P5, DF16, EE4, DF30, DS4, P1, DF3]
+    scenario: >-
+      Na imagem linkding-plus, LD_ENABLE_SNAPSHOTS=True e os snapshots automáticos estão ligados por omissão
+      (enable_automatic_html_snapshots=True). O worker abre o URL de cada bookmark num Chromium headless
+      (single-file) e guarda a página inteira como asset, que o utilizador depois lê em /assets/<id>/read. Um
+      utilizador que guarde http://169.254.169.254/latest/meta-data/iam/... ou o painel de um router interno fica com
+      uma cópia completa dessa página, incluindo credenciais de cloud.
+    existing: "Desligado na imagem por omissão; o asset é servido com CSP sandbox, o que trava XSS mas não a fuga de dados."
+    p: 2
+    i: 5
+    mitigations: [M-AS-07, M-AS-08]
+    p_res: 1
+    i_res: 4
+
+  - id: T-AS-08
+    stride: T
+    title: "XSS armazenado nas notas Markdown de bookmarks partilhados"
+    dfd: [EE1, DF2, P1, DS1, DF6, DF3]
+    scenario: >-
+      As notas são Markdown convertido em HTML e limpo com bleach (templatetags/shared.py) antes de mark_safe.
+      O bleach está descontinuado desde 2023. Um utilizador que encontre um bypass do allowlist (ou explore uma
+      falha futura do parser) põe JavaScript numa nota de um bookmark partilhado; o script corre na sessão de quem
+      o vê na lista de partilhados, incluindo o admin. Não há Content-Security-Policy nas páginas (ZAP 10038) para o conter.
+    existing: "Autoescape do Django; sanitização com bleach e allowlist de tags/atributos Markdown."
+    p: 2
+    i: 4
+    mitigations: [M-AS-09, M-AS-10]
+    p_res: 1
+    i_res: 3
+
+  - id: T-AS-09
+    stride: D
+    title: "Esgotar os workers web com pedidos de metadados lentos"
+    dfd: [P1, P2, DF27, DF28, P6, DF18, EE4]
+    scenario: >-
+      O uWSGI corre com 2 processos e 2 threads (uwsgi.ini): 4 pedidos em simultâneo. O carregamento de metadados é
+      síncrono dentro do pedido e cada leitura pode demorar até 10 s por chunk (timeout de leitura, não prazo total).
+      Um utilizador, ou um site que responda devagar (slowloris do lado do servidor), ocupa os 4 workers com chamadas
+      a /api/bookmarks/check e a instância deixa de responder a toda a gente.
+    existing: "Timeout de 10 s no requests; LD_REQUEST_TIMEOUT opcional no uWSGI."
+    p: 4
+    i: 3
+    mitigations: [M-AS-11, M-AS-07]
+    p_res: 2
+    i_res: 2
+
+  - id: T-AS-10
+    stride: D
+    title: "Encher o disco e a fila com uploads e importações em massa"
+    dfd: [EE1, DF2, P1, DF11, DS5, P5, DS4]
+    scenario: >-
+      Não há limite de tamanho por upload nem quota por utilizador (LD_DISABLE_ASSET_UPLOAD=False por omissão). Um
+      utilizador envia ficheiros grandes como assets ou importa um ficheiro Netscape com centenas de milhares de
+      bookmarks, que gera uma tarefa de favicon, preview e snapshot por bookmark. O volume data/ enche (e com ele a
+      BD SQLite) e a fila Huey fica dias atrasada.
+    existing: "Nenhum limite na aplicação; só o que o reverse proxy impuser (client_max_body_size)."
+    p: 3
+    i: 3
+    mitigations: [M-AS-12, M-AS-11]
+    p_res: 2
+    i_res: 2
+
+  - id: T-AS-11
+    stride: R
+    title: "Sem registo de eventos de segurança"
+    dfd: [P3, P4, DS1, DF9, DF10]
+    scenario: >-
+      Logins (com sucesso ou falhados), alterações às settings globais, criação de tokens, partilha pública e
+      importações não são registados (logger "bookmarks" só a INFO para tarefas). Só as ações feitas no Django Admin
+      ficam em LogEntry. Depois de um abuso, não se consegue saber quem fez o quê, nem detetar força bruta em curso;
+      LD_DISABLE_REQUEST_LOGS pode ainda desligar os logs de pedidos do uWSGI.
+    existing: "Logs de pedidos do uWSGI (por omissão); LogEntry do Django Admin."
+    p: 4
+    i: 2
+    mitigations: [M-AS-13]
+    p_res: 2
+    i_res: 2
+
+  - id: T-AS-12
+    stride: I
+    title: "Volume data/ em claro: BD, SECRET_KEY e snapshots"
+    dfd: [DS1, DS4, DS6, TB2, DF33]
+    scenario: >-
+      Tudo vive no volume data/: db.sqlite3 (bookmarks privados, hashes de passwords, tokens em claro),
+      secretkey.txt e os snapshots. Um backup copiado para um NAS ou cloud sem cifra, ou um volume montado noutro
+      container, dá acesso a tudo. Com a SECRET_KEY, o atacante assina cookies de sessão e entra como qualquer
+      utilizador sem password.
+    existing: "Permissões do sistema de ficheiros do host; passwords com hash PBKDF2."
+    p: 2
+    i: 5
+    mitigations: [M-AS-14]
+    p_res: 1
+    i_res: 4
+
+  - id: T-AS-13
+    stride: E
+    title: "Vulnerabilidades conhecidas nas dependências e na imagem"
+    dfd: [P1, P2, P3, P5, P6]
+    scenario: >-
+      O pipeline (Parte II, build #15) encontrou 49 vulnerabilidades com correção em 6 pacotes Python fixados no
+      uv.lock (Django 6.0.7, djangorestframework 3.16.1, PyJWT 2.13.0, urllib3, soupsieve, certifi) e 44
+      Critical/High com correção na base Debian 13.1 da imagem (perl-base, util-linux, sqlite, gzip...). Um CVE
+      explorável remotamente no Django ou no DRF dá ao atacante execução ou bypass de autenticação sem precisar de
+      nenhuma falha no código do linkding.
+    existing: "Atualizações do linkding pelo maintainer; nada fixa a versão no AS-IS além da imagem escolhida."
+    p: 3
+    i: 4
+    mitigations: [M-AS-10, M-AS-15]
+    p_res: 2
+    i_res: 4
+
+  - id: T-AS-14
+    stride: E
+    title: "Container a arrancar como root"
+    dfd: [TB1, P5, DS6]
+    scenario: >-
+      O default.Dockerfile não define USER: o bootstrap.sh e o supervisord correm como root, e só o uWSGI e o Huey baixam
+      para www-data (Trivy DS002 no pipeline). Uma falha que dê execução no supervisord, num script de arranque ou numa
+      ferramenta chamada como root, ou um volume montado com permissões largas, dá root no container e acesso de escrita
+      a todo o data/.
+    existing: "uWSGI e Huey correm como www-data (uwsgi.ini, supervisord.conf)."
+    p: 2
+    i: 4
+    mitigations: [M-AS-16]
+    p_res: 1
+    i_res: 3
+
+  - id: T-AS-15
+    stride: I
+    title: "Exposição de bookmarks e utilizadores pela partilha pública"
+    dfd: [EE1, P1, DF3, DS1]
+    scenario: >-
+      Com enable_public_sharing, os bookmarks marcados como partilhados ficam visíveis sem autenticação em
+      /bookmarks/shared e em /feeds/shared, com o nome do dono; a landing page pode ser a lista de partilhados
+      (GlobalSettings.landing_page). Um utilizador que partilhe um link com token na query string ou uma nota com dados
+      internos expõe-nos à Internet, e a lista revela os nomes de utilizador para ataques de força bruta (T-AS-01).
+    existing: "Partilha e partilha pública desligadas por omissão e ativadas por utilizador."
+    p: 3
+    i: 2
+    mitigations: [M-AS-17]
+    p_res: 2
+    i_res: 2
+
+  - id: T-AS-16
+    stride: I
+    title: "Previews e favicons servidos sem autenticação"
+    dfd: [DS2, DS3, DF25, DF26, P1]
+    scenario: >-
+      O uWSGI serve data/previews e data/favicons diretamente em /static/, sem passar pelo controlo de acesso. O nome de
+      cada preview é o MD5 do URL da imagem. Quem souber ou adivinhar o URL da imagem de um bookmark privado confirma
+      que alguém da instância o guardou e obtém a imagem.
+    existing: "Nomes não listáveis (sem directory listing); CSP sandbox nos /static/."
+    p: 2
+    i: 2
+    mitigations: [M-AS-17]
+    p_res: 1
+    i_res: 2
+
+mitigations:
+  - id: M-AS-01
+    type: Prevenção / Deteção
+    title: "Limitar tentativas de login"
+    detail: >-
+      django-axes (ou rate limiting no reverse proxy) no /login/ e na autenticação por token: bloqueio progressivo por
+      utilizador e por IP, com registo de cada bloqueio (M-AS-13).
+    verify: "Teste: 10 logins falhados seguidos devolvem 429/bloqueio; ZAP ativo não faz parte do baseline."
+  - id: M-AS-02
+    type: Prevenção
+    title: "MFA para o superuser via OIDC"
+    detail: >-
+      Usar LD_ENABLE_OIDC com um IdP que exija MFA e LD_DISABLE_LOGIN_FORM=True para retirar o login por password.
+    verify: "Revisão de configuração do deployment."
+  - id: M-AS-03
+    type: Prevenção
+    title: "Auth proxy como único caminho até ao linkding"
+    detail: >-
+      Não publicar a porta 9090; ligar o linkding só à rede do proxy; o proxy apaga o header Remote-User recebido do
+      cliente e só o escreve depois de autenticar; HOST_NAME definido para fixar ALLOWED_HOSTS.
+    verify: "Teste: pedido direto ao container com Remote-User: admin tem de falhar (porta inacessível)."
+  - id: M-AS-04
+    type: Prevenção
+    title: "Associar contas OIDC pelo sub, não pelo email"
+    detail: >-
+      OIDC_USERNAME_CLAIM=sub (ou exigir email_verified=true no IdP); criar o superuser local com um username que o IdP
+      não consiga emitir.
+    verify: "Revisão de configuração; teste com uma conta de IdP com email igual ao do admin."
+  - id: M-AS-05
+    type: Prevenção
+    title: "TLS obrigatório e cookies Secure"
+    detail: >-
+      Reverse proxy com TLS à frente do linkding; nos settings, SESSION_COOKIE_SECURE, CSRF_COOKIE_SECURE,
+      SECURE_HSTS_SECONDS e SECURE_PROXY_SSL_HEADER; LD_SESSION_COOKIE_AGE mais curto.
+    verify: "ZAP baseline (alertas de cookies sem Secure e de HSTS em falta, com o alvo em HTTPS)."
+  - id: M-AS-06
+    type: Prevenção / Contenção
+    title: "Expiração, âmbito e hash dos tokens"
+    detail: >-
+      Data de expiração e de último uso nos ApiToken; tokens só de leitura para clientes que só leem; guardar o hash do
+      token (como as passwords); token do RSS rotável e com âmbito só de leitura.
+    verify: "Testes unitários dos modelos; revisão de código."
+  - id: M-AS-07
+    type: Prevenção
+    title: "Filtro de destinos nos pedidos de saída"
+    detail: >-
+      Um único cliente HTTP para website_loader, preview_image_loader, favicon_loader e single-file: só http/https, resolver
+      o DNS e recusar IPs privados, loopback, link-local e de metadados, fixar o IP resolvido, seguir no máximo 3 redirects
+      revalidando cada um. É a mesma proteção da M-CR-06 do CR-04.
+    verify: "Regra Semgrep cr04-ssrf-url-de-terceiro; teste com URLs para 127.0.0.1 e 169.254.169.254."
+  - id: M-AS-08
+    type: Contenção
+    title: "Isolar o tráfego de saída do worker e do browser headless"
+    detail: >-
+      Rede Docker do linkding sem rota para redes internas e para o endpoint de metadados da cloud (egress só para a
+      Internet, via proxy de saída com allowlist se possível).
+    verify: "Teste de rede no deployment; não é verificável por análise estática."
+  - id: M-AS-09
+    type: Contenção
+    title: "Content-Security-Policy e cabeçalhos de segurança"
+    detail: >-
+      CSP com script-src 'self' (sem inline), object-src 'none', frame-ancestors 'none', mais X-Content-Type-Options e
+      Permissions-Policy, via django-csp ou reverse proxy. Substituir o bleach pelo nh3 na sanitização do Markdown.
+    verify: "ZAP baseline: alertas 10038, 10021 e 10063 desaparecem."
+  - id: M-AS-10
+    type: Prevenção
+    title: "Atualização contínua das dependências"
+    detail: >-
+      Acompanhar as releases do linkding e atualizar o uv.lock e o package-lock.json; SCA em cada build com gate em
+      Critical/High com correção.
+    verify: "pip-audit, npm audit e Security Gates do pipeline (Parte II)."
+  - id: M-AS-11
+    type: Prevenção / Contenção
+    title: "Rate limiting e prazo total nos pedidos de metadados"
+    detail: >-
+      Throttling do DRF por utilizador em /api/bookmarks/check e na criação; prazo total por pedido (não só timeout de
+      leitura); carregamento de metadados em tarefa assíncrona; limite de tarefas por importação.
+    verify: "Teste de carga simples; regra Semgrep cr04-requests-sem-timeout."
+  - id: M-AS-12
+    type: Prevenção
+    title: "Limites de tamanho e quotas"
+    detail: >-
+      Tamanho máximo por upload (DATA_UPLOAD_MAX_MEMORY_SIZE/FILE_UPLOAD_MAX_MEMORY_SIZE e client_max_body_size no proxy),
+      quota de assets por utilizador e de bookmarks por importação; LD_DISABLE_ASSET_UPLOAD onde não for preciso.
+    verify: "Teste: upload acima do limite devolve 413."
+  - id: M-AS-13
+    type: Deteção
+    title: "Registo de eventos de segurança"
+    detail: >-
+      Registar login com sucesso e falhado (sinais user_logged_in/user_login_failed), alterações às settings globais,
+      criação e remoção de tokens e ativação da partilha pública, com utilizador, IP e data, enviados para fora do
+      container (syslog ou ficheiro em volume próprio).
+    verify: "Teste: um login falhado gera uma linha de log com o IP."
+  - id: M-AS-14
+    type: Prevenção / Contenção
+    title: "Proteger o volume data/ e os backups"
+    detail: >-
+      Cifrar os backups do volume; permissões 0600 para db.sqlite3 e secretkey.txt; SECRET_KEY fornecida por secret do
+      orquestrador e rodada se houver suspeita (invalida todas as sessões); tokens guardados como hash (M-AS-06).
+    verify: "Revisão de configuração do deployment."
+  - id: M-AS-15
+    type: Prevenção
+    title: "Reconstruir a imagem sobre uma base atualizada"
+    detail: >-
+      Reconstruir a imagem em cada release com a base Debian atualizada (apt-get upgrade ou nova tag da python:slim) e
+      fixar a base por digest; Trivy image com gate em Critical/High com correção.
+    verify: "Trivy image e Security Gates do pipeline (os 44 FAIL do build #15)."
+  - id: M-AS-16
+    type: Contenção
+    title: "Hardening do container"
+    detail: >-
+      USER não-root no Dockerfile (o supervisord pode correr como www-data), read_only com tmpfs para /tmp,
+      cap_drop: [ALL] e no-new-privileges no compose.
+    verify: "Trivy config (DS002) e Hadolint no pipeline."
+  - id: M-AS-17
+    type: Prevenção
+    title: "Partilha e ficheiros estáticos com controlo de acesso"
+    detail: >-
+      Aviso explícito ao ativar a partilha pública e ao partilhar URLs com parâmetros; landing page de login por omissão;
+      servir previews e favicons de bookmarks privados por uma view com controlo de acesso em vez de /static/.
+    verify: "Testes de vistas (acesso anónimo a /bookmarks/shared e às previews)."

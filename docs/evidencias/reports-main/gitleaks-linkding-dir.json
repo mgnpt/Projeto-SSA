@@ -1,0 +1,42 @@
+[
+ {
+  "RuleID": "private-key",
+  "Description": "Identified a Private Key, which may compromise cryptographic security and sensitive data encryption.",
+  "StartLine": 66,
+  "EndLine": 93,
+  "StartColumn": 12,
+  "EndColumn": 36,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "scripts/test-environments/authelia-oidc/authelia/configuration.yml",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.754889,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "scripts/test-environments/authelia-oidc/authelia/configuration.yml:private-key:66"
+ },
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 60,
+  "EndLine": 60,
+  "StartColumn": 6,
+  "EndColumn": 52,
+  "Match": "hmac_secret: 'REDACTED'",
+  "Secret": "REDACTED",
+  "File": "scripts/test-environments/authelia-oidc/authelia/configuration.yml",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 3.5778196,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": "scripts/test-environments/authelia-oidc/authelia/configuration.yml:generic-api-key:60"
+ }
+]

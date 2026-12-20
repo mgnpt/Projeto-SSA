@@ -1,0 +1,2 @@
+# Dependências do script de gates e dos geradores de docs (Python >= 3.10)
+pyyaml>=6.0

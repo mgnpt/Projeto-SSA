@@ -1,0 +1,35 @@
+{
+  "SchemaVersion": 2,
+  "Results": [
+    {
+      "Target": "default.Dockerfile",
+      "Class": "config",
+      "Misconfigurations": [
+        {
+          "ID": "DS-EXEMPLO-01",
+          "Title": "Container com privil\u00e9gios",
+          "Severity": "HIGH",
+          "Status": "FAIL"
+        },
+        {
+          "ID": "DS-EXEMPLO-02",
+          "Title": "Regra que passou",
+          "Severity": "HIGH",
+          "Status": "PASS"
+        }
+      ]
+    },
+    {
+      "Target": "app/.env",
+      "Class": "secret",
+      "Secrets": [
+        {
+          "RuleID": "generic-api-key",
+          "Title": "Generic API Key",
+          "StartLine": 2
+        }
+      ]
+    }
+  ],
+  "ArtifactName": "linkding/docker"
+}

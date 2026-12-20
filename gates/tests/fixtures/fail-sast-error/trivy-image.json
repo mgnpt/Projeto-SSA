@@ -1,0 +1,10 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "linkding-local:ci",
+  "Results": [
+    {
+      "Target": "linkding-local:ci (debian 12)",
+      "Vulnerabilities": []
+    }
+  ]
+}

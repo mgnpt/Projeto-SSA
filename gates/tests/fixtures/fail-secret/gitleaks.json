@@ -1,0 +1,13 @@
+[
+  {
+    "RuleID": "linkding-preview-api-key",
+    "Description": "API key do fornecedor de previews (CR-04)",
+    "File": "bookmarks/settings/preview_provider_local.py",
+    "StartLine": 3,
+    "EndLine": 3,
+    "Secret": "REDACTED",
+    "Match": "LD_PREVIEW_API_KEY = \"REDACTED\"",
+    "Commit": "",
+    "Fingerprint": "bookmarks/settings/preview_provider_local.py:linkding-preview-api-key:3"
+  }
+]

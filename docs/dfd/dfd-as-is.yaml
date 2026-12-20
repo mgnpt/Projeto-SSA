@@ -1,0 +1,92 @@
+# =====================================================================================
+#  DFD AS-IS do linkding v1.46.2 (base do DFD TO-BE)
+#
+#  Levantado do código da v1.46.2 (website_loader, preview_image_loader, favicon_loader,
+#  tasks Huey, settings, REST API, autenticação). Padrão de IDs: EE, P, DS, DF, TB.
+#
+#  Gerar diagramas:  python3 docs/dfd/gen_dfd.py
+#  Formato:
+#    zones:    trust boundaries (TBx) desenhadas como zonas; "parent" permite aninhar
+#    elements: kind = ee (entidade externa) | p (processo) | ds (data store)
+#    flows:    DFx de src para dst; bidirectional e alternative são opcionais
+# =====================================================================================
+title: "DFD AS-IS: linkding v1.46.2"
+note: "Levantado do código da v1.46.2"
+
+zones:
+  - id: TB1
+    name: "Servidor linkding (container Docker)"
+    detail: "Fronteira Internet/rede do utilizador -> aplicação (HTTP de entrada)"
+  - id: TB4
+    name: "Zona de administração (só superuser)"
+    parent: TB1
+    detail: "Fronteira de privilégio dentro da aplicação"
+  - id: TB2
+    name: "Armazenamento local (volume data/ + BD)"
+    parent: TB1
+    detail: "Fronteira processo -> armazenamento persistente"
+  - id: TB3
+    name: "Serviços externos na Internet"
+    detail: "Fronteira aplicação -> Internet (pedidos de saída)"
+  - id: TB5
+    name: "Identidade externa (opcional)"
+    detail: "OIDC e auth proxy, só se LD_ENABLE_OIDC / LD_ENABLE_AUTH_PROXY"
+
+elements:
+  - {id: EE1, kind: ee, name: "Utilizador", detail: "browser"}
+  - {id: EE2, kind: ee, name: "Administrador", detail: "superuser"}
+  - {id: EE3, kind: ee, name: "Cliente da REST API", detail: "extensão, apps, scripts"}
+  - {id: EE4, kind: ee, name: "Websites dos bookmarks", detail: "páginas e imagens og:image", zone: TB3}
+  - {id: EE5, kind: ee, name: "Fornecedor de favicons", detail: "LD_FAVICON_PROVIDER (Google)", zone: TB3}
+  - {id: EE6, kind: ee, name: "Internet Archive", detail: "Wayback Machine", zone: TB3}
+  - {id: EE7, kind: ee, name: "Fornecedor OIDC", detail: "opcional", zone: TB5}
+  - {id: EE8, kind: ee, name: "Auth proxy", detail: "header REMOTE_USER, opcional", zone: TB5}
+
+  - {id: P1, kind: p, name: "Interface web", detail: "views + templates Django", zone: TB1}
+  - {id: P2, kind: p, name: "REST API", detail: "Django REST Framework", zone: TB1}
+  - {id: P3, kind: p, name: "Autenticação", detail: "sessão, token, OIDC, proxy", zone: TB1}
+  - {id: P4, kind: p, name: "Settings globais e Django Admin", detail: "is_superuser", zone: TB4}
+  - {id: P5, kind: p, name: "Worker de tarefas", detail: "Huey: favicons, previews, snapshots", zone: TB1}
+  - {id: P6, kind: p, name: "Carregador de metadados", detail: "website_loader", zone: TB1}
+
+  - {id: DS1, kind: ds, name: "Base de dados", detail: "SQLite/PostgreSQL: users, bookmarks, tags, tokens, settings", zone: TB2}
+  - {id: DS2, kind: ds, name: "data/favicons", zone: TB2}
+  - {id: DS3, kind: ds, name: "data/previews", zone: TB2}
+  - {id: DS4, kind: ds, name: "data/assets", detail: "snapshots HTML, uploads", zone: TB2}
+  - {id: DS5, kind: ds, name: "Fila de tarefas", detail: "data/tasks.sqlite3", zone: TB2}
+  - {id: DS6, kind: ds, name: "Configuração", detail: "variáveis LD_*, secretkey.txt", zone: TB2}
+
+flows:
+  - {id: DF1,  src: EE1, dst: P3,  label: "credenciais / cookie de sessão"}
+  - {id: DF2,  src: EE1, dst: P1,  label: "pedidos HTTP (criar, editar, pesquisar)"}
+  - {id: DF3,  src: P1,  dst: EE1, label: "páginas HTML (bookmarks, títulos, descrições, imagens)"}
+  - {id: DF4,  src: EE3, dst: P2,  label: "pedidos REST + token"}
+  - {id: DF5,  src: P2,  dst: EE3, label: "JSON de bookmarks"}
+  - {id: DF6,  src: P1,  dst: DS1, label: "ler/escrever bookmarks", bidirectional: true}
+  - {id: DF7,  src: P2,  dst: DS1, label: "ler/escrever bookmarks", bidirectional: true}
+  - {id: DF8,  src: P3,  dst: DS1, label: "utilizadores, sessões, tokens", bidirectional: true}
+  - {id: DF9,  src: EE2, dst: P4,  label: "alterar settings globais / utilizadores"}
+  - {id: DF10, src: P4,  dst: DS1, label: "GlobalSettings, utilizadores", bidirectional: true}
+  - {id: DF11, src: P1,  dst: DS5, label: "enfileirar tarefas"}
+  - {id: DF12, src: P2,  dst: DS5, label: "enfileirar tarefas"}
+  - {id: DF13, src: DS5, dst: P5,  label: "tarefas"}
+  - {id: DF14, src: P5,  dst: EE5, label: "domínio do bookmark"}
+  - {id: DF15, src: EE5, dst: P5,  label: "ícone"}
+  - {id: DF16, src: P5,  dst: EE6, label: "URL a arquivar"}
+  - {id: DF17, src: EE6, dst: P5,  label: "URL do snapshot"}
+  - {id: DF18, src: P6,  dst: EE4, label: "GET ao URL do bookmark"}
+  - {id: DF19, src: EE4, dst: P6,  label: "HTML (title, description, og:image)"}
+  - {id: DF20, src: P5,  dst: EE4, label: "GET ao og:image"}
+  - {id: DF21, src: EE4, dst: P5,  label: "imagem de preview"}
+  - {id: DF22, src: P5,  dst: DS2, label: "favicon"}
+  - {id: DF23, src: P5,  dst: DS3, label: "imagem de preview"}
+  - {id: DF24, src: P5,  dst: DS1, label: "favicon_file, preview_image_file, snapshot"}
+  - {id: DF25, src: DS2, dst: P1,  label: "favicons (estáticos)"}
+  - {id: DF26, src: DS3, dst: P1,  label: "previews (estáticos)"}
+  - {id: DF27, src: P1,  dst: P6,  label: "URL -> título/descrição (formulário)", bidirectional: true}
+  - {id: DF28, src: P2,  dst: P6,  label: "URL -> metadados (/api/bookmarks/check)", bidirectional: true}
+  - {id: DF29, src: P5,  dst: P6,  label: "URL -> og:image", bidirectional: true}
+  - {id: DF30, src: P5,  dst: DS4, label: "snapshots HTML"}
+  - {id: DF31, src: EE7, dst: P3,  label: "authorization code / ID token", bidirectional: true}
+  - {id: DF32, src: EE8, dst: P3,  label: "header com o utilizador"}
+  - {id: DF33, src: DS6, dst: P3,  label: "SECRET_KEY, LD_*"}

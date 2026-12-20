@@ -1,0 +1,21 @@
+# Regra Semgrep para templates Django (linguagem "regex", corre sobre *.html).
+# Testes: semgrep --test tools/semgrep/rules/  (anotações em cr04-templates.html)
+rules:
+  - id: cr04-template-preview-safe
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Campo de preview/categoria vindo do fornecedor renderizado com |safe ou dentro de
+      {% autoescape off %}. Desliga o escaping do Django e dá XSS armazenado (T-CR-03, T-CR-04).
+      Remover o filtro; para o URL da imagem, validar esquema https antes de usar em src/href (M-CR-04, M-CR-05).
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+      cr: CR-04
+      threats: [T-CR-03, T-CR-04]
+      mitigations: [M-CR-04, M-CR-05]
+    paths:
+      include: ["*.html"]
+    pattern-either:
+      - pattern-regex: \{\{[^}]*(preview|category|provider)[^}]*\|\s*safe[^}]*\}\}
+      - pattern-regex: \{%\s*autoescape\s+off\s*%\}

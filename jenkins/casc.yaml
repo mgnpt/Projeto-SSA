@@ -1,0 +1,67 @@
+# Jenkins Configuration as Code: configura tudo no arranque, sem cliques
+jenkins:
+  systemMessage: "SSA - Pipeline DevSecOps do linkding v1.46.2"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+jobs:
+  # Um só script Job DSL (vários scripts no JCasC apagavam os jobs uns dos outros)
+  # Pipeline vazio: prova que o Jenkins arranca e executa (ponto de passagem de 03/12)
+  - script: |
+      pipelineJob('pipeline-vazio') {
+        description('Pipeline vazio de teste')
+        definition {
+          cps {
+            sandbox(true)
+            script("""
+              pipeline {
+                agent any
+                stages {
+                  stage('Olá') {
+                    steps { echo 'O Jenkins está a funcionar' }
+                  }
+                }
+              }
+            """.stripIndent())
+          }
+        }
+      }
+      // Pipeline real sem GitHub: usa o Jenkinsfile local montado no container (para testar já)
+      def jf = new File('/var/jenkins_conf/Jenkinsfile')
+      if (jf.exists()) {
+        pipelineJob('linkding-devsecops-local') {
+          description('Pipeline DevSecOps com o Jenkinsfile local. Depois de o alterar: docker compose restart jenkins')
+          definition {
+            cps {
+              sandbox(true)
+              script(jf.text)
+            }
+          }
+        }
+      }
+      // Pipeline real: lê o Jenkinsfile do repositório GitHub do projeto
+      def repo = System.getenv('PIPELINE_REPO_URL') ?: ''
+      if (repo) {
+        pipelineJob('linkding-devsecops') {
+          description('Pipeline DevSecOps do linkding v1.46.2')
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote { url(repo) }
+                  branch('*/' + (System.getenv('PIPELINE_BRANCH') ?: 'main'))
+                }
+              }
+              scriptPath('Jenkinsfile')
+            }
+          }
+        }
+      }

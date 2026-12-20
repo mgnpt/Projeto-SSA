@@ -1,0 +1,16 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "linkding/docker",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "default.Dockerfile",
+      "Class": "config",
+      "Type": "dockerfile",
+      "MisconfSummary": {
+        "Successes": 30,
+        "Failures": 0
+      }
+    }
+  ]
+}

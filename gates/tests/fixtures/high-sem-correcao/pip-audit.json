@@ -1,0 +1,10 @@
+{
+  "dependencies": [
+    {
+      "name": "requests",
+      "version": "2.32.5",
+      "vulns": []
+    }
+  ],
+  "fixes": []
+}

@@ -1,0 +1,43 @@
+# Infraestrutura do Jenkins para o pipeline DevSecOps do linkding (SSA, LTDSI)
+# Arranque: docker compose up -d --build   |   UI: http://localhost:8080
+services:
+  # Daemon Docker isolado (Docker-in-Docker) onde o pipeline corre os containers
+  # (testes, build da imagem, Trivy, Hadolint, ZAP). Evita montar o socket do Docker do host.
+  docker:
+    image: docker:28-dind
+    privileged: true            # obrigatório para o dind; risco aceite e documentado no relatório
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - docker-certs:/certs/client
+      - jenkins-home:/var/jenkins_home   # mesmo caminho que no Jenkins: os "docker run -v $WORKSPACE:..." funcionam
+    networks: [ci]
+
+  jenkins:
+    build: ./jenkins
+    depends_on: [docker]
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_CERT_PATH: /certs/client
+      DOCKER_TLS_VERIFY: "1"
+      CASC_JENKINS_CONFIG: /var/jenkins_conf/casc.yaml
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?Define JENKINS_ADMIN_PASSWORD no ficheiro .env}
+      PIPELINE_REPO_URL: ${PIPELINE_REPO_URL:-}
+      PIPELINE_BRANCH: ${PIPELINE_BRANCH:-main}
+    ports:
+      - "127.0.0.1:8080:8080"   # só acessível a partir da própria máquina
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - docker-certs:/certs/client:ro
+      - ./jenkins/casc.yaml:/var/jenkins_conf/casc.yaml:ro
+      - ./Jenkinsfile:/var/jenkins_conf/Jenkinsfile:ro
+      - ./:/var/jenkins_conf/repo:ro             # gates/ e tools/ para o job local
+    networks: [ci]
+
+volumes:
+  jenkins-home:
+  docker-certs:
+
+networks:
+  ci:

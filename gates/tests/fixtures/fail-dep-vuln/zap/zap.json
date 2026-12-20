@@ -1,0 +1,9 @@
+{
+  "@programName": "ZAP",
+  "site": [
+    {
+      "@name": "http://linkding:9090",
+      "alerts": []
+    }
+  ]
+}

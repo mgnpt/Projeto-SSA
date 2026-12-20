@@ -1,0 +1,31 @@
+{
+  "site": [
+    {
+      "@name": "http://linkding:9090",
+      "alerts": [
+        {
+          "pluginid": "40012",
+          "alert": "Cross Site Scripting (Reflected)",
+          "riskcode": "3",
+          "confidence": "2",
+          "instances": [
+            {
+              "uri": "http://linkding:9090/bookmarks?q=x"
+            }
+          ]
+        },
+        {
+          "pluginid": "40014",
+          "alert": "Cross Site Scripting (Persistent)",
+          "riskcode": "3",
+          "confidence": "0",
+          "instances": [
+            {
+              "uri": "http://linkding:9090/bookmarks"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+id,origem,stride,ameaca,elementos_dfd,requisito,p,i,risco,nivel,mitigacoes,p_residual,i_residual,risco_residual,nivel_residual
+T-AS-01,AS-IS,S,Força bruta e credential stuffing no login,EE1 DF1 P3 DS1,-,3,4,12,Alto,M-AS-01 M-AS-02 M-AS-13,1,4,4,Baixo
+T-AS-02,AS-IS,S,Header do auth proxy forjado (LD_ENABLE_AUTH_PROXY),EE8 DF32 P3 TB5,-,2,5,10,Alto,M-AS-03,1,5,5,Médio
+T-AS-03,AS-IS,S,Tomada de conta via OIDC por associação de email,EE7 DF31 P3 DS1,-,2,5,10,Alto,M-AS-04,1,5,5,Médio
+T-AS-04,AS-IS,I,Sessões e tokens em claro na rede (HTTP sem TLS),EE1 DF1 DF2 EE3 DF4 TB1,-,3,4,12,Alto,M-AS-05,1,4,4,Baixo
+T-AS-05,AS-IS,I,"Tokens da API e do RSS sem expiração, em claro na BD e no URL",DS1 P2 DF4 P1 DF3,-,3,3,9,Médio,M-AS-06 M-AS-14,2,3,6,Médio
+T-AS-06,AS-IS,E,SSRF pelo carregamento de metadados (/api/bookmarks/check e criação de bookmarks),EE3 DF28 P2 P6 DF18 DF19 EE4 TB3,-,4,3,12,Alto,M-AS-07 M-AS-08,1,3,3,Baixo
+T-AS-07,AS-IS,I,SSRF de leitura completa através dos snapshots HTML (imagem plus),P5 DF16 EE4 DF30 DS4 P1 DF3,-,2,5,10,Alto,M-AS-07 M-AS-08,1,4,4,Baixo
+T-AS-08,AS-IS,T,XSS armazenado nas notas Markdown de bookmarks partilhados,EE1 DF2 P1 DS1 DF6 DF3,-,2,4,8,Médio,M-AS-09 M-AS-10,1,3,3,Baixo
+T-AS-09,AS-IS,D,Esgotar os workers web com pedidos de metadados lentos,P1 P2 DF27 DF28 P6 DF18 EE4,-,4,3,12,Alto,M-AS-11 M-AS-07,2,2,4,Baixo
+T-AS-10,AS-IS,D,Encher o disco e a fila com uploads e importações em massa,EE1 DF2 P1 DF11 DS5 P5 DS4,-,3,3,9,Médio,M-AS-12 M-AS-11,2,2,4,Baixo
+T-AS-11,AS-IS,R,Sem registo de eventos de segurança,P3 P4 DS1 DF9 DF10,-,4,2,8,Médio,M-AS-13,2,2,4,Baixo
+T-AS-12,AS-IS,I,"Volume data/ em claro: BD, SECRET_KEY e snapshots",DS1 DS4 DS6 TB2 DF33,-,2,5,10,Alto,M-AS-14,1,4,4,Baixo
+T-AS-13,AS-IS,E,Vulnerabilidades conhecidas nas dependências e na imagem,P1 P2 P3 P5 P6,-,3,4,12,Alto,M-AS-10 M-AS-15,2,4,8,Médio
+T-AS-14,AS-IS,E,Container a arrancar como root,TB1 P5 DS6,-,2,4,8,Médio,M-AS-16,1,3,3,Baixo
+T-AS-15,AS-IS,I,Exposição de bookmarks e utilizadores pela partilha pública,EE1 P1 DF3 DS1,-,3,2,6,Médio,M-AS-17,2,2,4,Baixo
+T-AS-16,AS-IS,I,Previews e favicons servidos sem autenticação,DS2 DS3 DF25 DF26 P1,-,2,2,4,Baixo,M-AS-17,1,2,2,Baixo
+T-CR-01,CR-04,I,"Fuga de URLs privados, internos ou com tokens para o fornecedor",DF45 P7 TB6,CR04-R1,4,4,16,Crítico,M-CR-12 M-CR-13 M-CR-15,2,3,6,Médio
+T-CR-02,CR-04,I,Exposição da API key do fornecedor,DS7 P4 DF40 DF42 DF45,CR04-R4,3,3,9,Médio,M-CR-09 M-CR-10,1,3,3,Baixo
+T-CR-03,CR-04,T,"XSS armazenado através do título, descrição ou categoria devolvidos",DF46 DS1 P1 DF3 P2 DF5,CR04-R3,3,4,12,Alto,M-CR-03 M-CR-04 M-CR-07,1,4,4,Baixo
+T-CR-04,CR-04,T,"URL de imagem malicioso: javascript:/data:, IP interno da rede do utilizador",DF46 P1 DF3 DF48 EE10,CR04-R2,2,4,8,Médio,M-CR-05 M-CR-06 M-CR-07,1,3,3,Baixo
+T-CR-05,CR-04,I,Tracking dos utilizadores pela imagem carregada pelo browser (opção A),DF48 EE10 EE1,CR04-R3,5,2,10,Alto,M-CR-06 M-CR-07 M-CR-12,1,2,2,Baixo
+T-CR-06,CR-04,E,SSRF quando o servidor descarrega a imagem indicada (opção B),DF49 DF50 P7 EE10 DS3,CR04-R2,4,4,16,Crítico,M-CR-06 M-CR-08,1,4,4,Baixo
+T-CR-07,CR-04,S,MITM ou spoofing do fornecedor,DF45 DF46 TB6 DS7,CR04-R1,2,4,8,Médio,M-CR-08,1,4,4,Baixo
+T-CR-08,CR-04,D,Respostas lentas do fornecedor ou do host da imagem bloqueiam os workers,P7 P5 DS5 DF46 DF50,CR04-R5,4,3,12,Alto,M-CR-01 M-CR-02,2,2,4,Baixo
+T-CR-09,CR-04,D,Respostas enormes esgotam memória ou disco,DF46 DF50 P7 DS1 DS3,CR04-R2,3,3,9,Médio,M-CR-03 M-CR-06,1,2,2,Baixo
+T-CR-10,CR-04,D,Esgotar a quota ou o custo da API,P1 P2 DF11 DF12 DS5 P7 DF45,CR04-R1,4,3,12,Alto,M-CR-02 M-CR-11 M-CR-12,2,2,4,Baixo
+T-CR-11,CR-04,E,Um utilizador sem privilégios de admin altera a configuração ou lê a API key,P4 DF40 DF41 DS7 P2,CR04-R4,2,5,10,Alto,M-CR-10 M-CR-15,1,5,5,Médio
+T-CR-12,CR-04,I,Dados de preview de um utilizador visíveis a outro (IDOR / cache partilhada),DS1 P2 P7,CR04-R3,2,3,6,Médio,M-CR-14 M-CR-11,1,3,3,Baixo
+T-CR-13,CR-04,R,Falta de logs de que URLs foram enviados e de quem alterou a key,P4 P7 DS7,CR04-R4,4,2,8,Médio,M-CR-15,2,2,4,Baixo
+T-CR-14,CR-04,T,Os dados do fornecedor sobrescrevem dados do utilizador ou criam tags,DF47 DS1,CR04-R3,3,2,6,Médio,M-CR-16 M-CR-03,1,2,2,Baixo
+T-CR-15,CR-04,D,"Com o fornecedor em baixo, os retries enchem a fila de tarefas",DS5 P5 P7,CR04-R5,3,3,9,Médio,M-CR-01 M-CR-02,1,2,2,Baixo
+T-CR-16,CR-04,T,SDK ou dependência nova do fornecedor vulnerável ou comprometida,P7,CR04-R1,2,4,8,Médio,M-CR-17,1,4,4,Baixo

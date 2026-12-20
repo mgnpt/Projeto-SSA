@@ -1,0 +1,45 @@
+# Configuração do Gitleaks (v8.28) para o pipeline SSA.
+# Usa as regras por defeito do Gitleaks e acrescenta uma regra para a API key do CR-04.
+#
+# Corre três vezes (ver tools/run_code_scans.sh):
+#   1. gitleaks git  -> histórico do linkding v1.46.2         -> reports/gitleaks-linkding-git.json
+#   2. gitleaks dir  -> árvore de trabalho do linkding         -> reports/gitleaks-linkding-dir.json
+#      (apanha ficheiros ainda não commitados, ex.: o demo de falha)
+#   3. gitleaks git/dir -> o nosso próprio repositório         -> reports/gitleaks-self.json
+#
+# IMPORTANTE: falsos positivos e riscos aceites NÃO se resolvem aqui com allowlists silenciosas.
+# Vão para gates/exceptions.yaml, com justificação, responsável e data de expiração.
+# A allowlist abaixo só cobre ficheiros DESTE repositório que contêm segredos falsos de propósito
+# (fixtures de teste), para o scan ao próprio repo não falhar por causa dos testes.
+
+title = "SSA linkding + CR-04"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "linkding-preview-api-key"
+description = "API key do fornecedor de previews (CR-04) atribuída em código, .env ou YAML"
+# LD_PREVIEW_API_KEY=xxxx | preview_api_key: "xxxx" | "previewApiKey": "xxxx"
+regex = '''(?i)(?:ld_preview_api_key|preview_?api_?key)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-\.]{16,128})["']?'''
+secretGroup = 1
+keywords = ["preview_api_key", "previewapikey", "ld_preview_api_key", "preview-api-key"]
+tags = ["cr-04", "api-key"]
+
+  # Valores de exemplo óbvios não contam
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''(?i)^(changeme|example|xxxxx+|your[_-]?key[_-]?here|\$\{.*\}|<.*>)''']
+
+[[allowlists]]
+description = "Fixtures de teste deste repositório (segredos falsos de propósito)"
+paths = [
+  '''(^|/)gates/tests/fixtures/''',
+  '''(^|/)tools/semgrep/rules/cr04-python\.py$''',
+  # reports/: relatórios gerados. As descrições de CVEs no pip-audit.json trazem JWTs de exemplo
+  # (falsos positivos das regras jwt e generic-api-key); os secrets reais saem sempre como REDACTED.
+  '''(^|/)reports/''',
+  '''(^|/)docs/evidencias/''',
+  # checkout do linkding dentro do workspace do Jenkins (o linkding tem scans próprios)
+  '''^linkding/''',
+]

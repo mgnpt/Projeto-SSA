@@ -1,0 +1,16 @@
+{
+  "results": [
+    {
+      "check_id": "tools.semgrep.rules.cr04-requests-sem-timeout",
+      "path": "bookmarks/services/favicon_loader.py",
+      "start": {
+        "line": 73
+      },
+      "extra": {
+        "severity": "WARNING",
+        "message": "Pedido HTTP sem timeout. ..."
+      }
+    }
+  ],
+  "errors": []
+}

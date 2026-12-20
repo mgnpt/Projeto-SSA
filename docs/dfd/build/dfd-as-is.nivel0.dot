@@ -1,0 +1,28 @@
+digraph DFD {
+  graph [rankdir=LR, fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.9, labelloc=t, label=<<B>DFD nível 0 AS-IS: linkding v1.46.2</B><BR/><FONT COLOR="#555555">Levantado do código da v1.46.2</FONT><BR/><FONT POINT-SIZE="9">preto = existente · verde = novo (CR-04) · laranja = alterado · tracejado = alternativa · vermelho tracejado = trust boundary</FONT>>];
+  node [fontname="DejaVu Sans", fontsize=10, margin="0.12,0.06"];
+  edge [fontname="DejaVu Sans", fontsize=8];
+  "EE1" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE1</B><BR/>Utilizador<BR/><FONT POINT-SIZE="9">browser</FONT>>];
+  "EE2" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE2</B><BR/>Administrador<BR/><FONT POINT-SIZE="9">superuser</FONT>>];
+  "EE3" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE3</B><BR/>Cliente da REST API<BR/><FONT POINT-SIZE="9">extensão, apps, scripts</FONT>>];
+  "P0" [shape=ellipse, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>P0</B><BR/>linkding<BR/><FONT POINT-SIZE="9">aplicação completa (TB1)</FONT>>];
+  subgraph "cluster_TB3" {
+    label=<<B>TB3</B> Serviços externos na Internet>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+    "EE4" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE4</B><BR/>Websites dos bookmarks<BR/><FONT POINT-SIZE="9">páginas e imagens og:image</FONT>>];
+    "EE5" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE5</B><BR/>Fornecedor de favicons<BR/><FONT POINT-SIZE="9">LD_FAVICON_PROVIDER (Google)</FONT>>];
+    "EE6" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE6</B><BR/>Internet Archive<BR/><FONT POINT-SIZE="9">Wayback Machine</FONT>>];
+  }
+  subgraph "cluster_TB5" {
+    label=<<B>TB5</B> Identidade externa (opcional)>; labeljust=l; style="dashed,rounded"; color="#c62828"; penwidth=2; fontcolor="#c62828";
+    "EE7" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE7</B><BR/>Fornecedor OIDC<BR/><FONT POINT-SIZE="9">opcional</FONT>>];
+    "EE8" [shape=box, style="filled", fillcolor="#ffffff", color="#333333", penwidth=1, label=<<B>EE8</B><BR/>Auth proxy<BR/><FONT POINT-SIZE="9">header REMOTE_USER, opcional</FONT>>];
+  }
+  "EE1" -> "P0" [color="#333333", fontcolor="#333333", label="DF1, DF2 / DF3", dir=both];
+  "EE3" -> "P0" [color="#333333", fontcolor="#333333", label="DF4 / DF5", dir=both];
+  "EE2" -> "P0" [color="#333333", fontcolor="#333333", label="DF9: alterar settings globais / utilizadores"];
+  "P0" -> "EE5" [color="#333333", fontcolor="#333333", label="DF14 / DF15", dir=both];
+  "P0" -> "EE6" [color="#333333", fontcolor="#333333", label="DF16 / DF17", dir=both];
+  "P0" -> "EE4" [color="#333333", fontcolor="#333333", label="DF18, DF20 / DF19, DF21", dir=both];
+  "EE7" -> "P0" [color="#333333", fontcolor="#333333", label="DF31: authorization code / ID token", dir=both];
+  "EE8" -> "P0" [color="#333333", fontcolor="#333333", label="DF32: header com o utilizador"];
+}

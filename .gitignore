@@ -1,0 +1,7 @@
+.env
+reports/
+*.tar
+__pycache__/
+*.pyc
+settings.local.json
+PENDENTES.md

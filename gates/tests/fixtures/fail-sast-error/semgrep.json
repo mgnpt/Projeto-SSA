@@ -1,0 +1,16 @@
+{
+  "results": [
+    {
+      "check_id": "tools.semgrep.rules.cr04-requests-verify-false",
+      "path": "bookmarks/services/preview_client.py",
+      "start": {
+        "line": 42
+      },
+      "extra": {
+        "severity": "ERROR",
+        "message": "Verificação TLS desligada (verify=False). ..."
+      }
+    }
+  ],
+  "errors": []
+}
